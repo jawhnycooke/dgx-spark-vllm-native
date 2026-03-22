@@ -1,0 +1,49 @@
+[Unit]
+Description=vLLM Server - Native (nemotron-3-super-120b-a12b)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/<your-username>
+
+# CUDA 13.2 forward compatibility (required for cu132 wheels on driver 580)
+Environment=LD_LIBRARY_PATH=/usr/local/cuda-13.2/compat:/usr/local/cuda-13.2/lib64
+
+# Marlin backend (required for GB10 sm_121a — FLASHINFER_CUTLASS has kernel bug)
+Environment=VLLM_NVFP4_GEMM_BACKEND=marlin
+Environment=VLLM_TEST_FORCE_FP8_MARLIN=1
+Environment=VLLM_MARLIN_USE_ATOMIC_ADD=1
+
+# CUDA config
+Environment=TORCH_CUDA_ARCH_LIST=12.1a
+Environment=TRITON_PTXAS_PATH=/usr/local/cuda-13.2/bin/ptxas
+
+# PATH must include venv bin and CUDA bin
+Environment=PATH=/home/<your-username>/vllm-native/bin:/usr/local/cuda-13.2/bin:/usr/local/bin:/usr/bin:/bin
+
+ExecStart=/home/<your-username>/vllm-native/bin/vllm serve \
+  nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4 \
+  --served-model-name nvidia/nemotron-3-super-120b-a12b \
+  --port 8000 --host 0.0.0.0 \
+  --dtype auto --kv-cache-dtype fp8 \
+  --gpu-memory-utilization 0.7 \
+  --max-model-len 131072 \
+  --max-num-seqs 10 \
+  --enforce-eager \
+  --enable-chunked-prefill \
+  --load-format auto \
+  --enable-prefix-caching \
+  --trust-remote-code \
+  --reasoning-parser-plugin /home/<your-username>/vllm-native/super_v3_reasoning_parser.py \
+  --reasoning-parser super_v3 \
+  --enable-auto-tool-choice \
+  --tool-call-parser qwen3_coder
+
+Restart=always
+RestartSec=10
+TimeoutStartSec=7200
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
